@@ -1,0 +1,8 @@
+.venv/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+
+# Crawl data and reports stay on this computer
+linkcheck.db*
+reports/

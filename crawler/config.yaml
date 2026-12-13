@@ -1,0 +1,166 @@
+# Settings for linkcheck. Change this file, not the code.
+
+site:
+  host: www.gov.mv
+  aliases: [gov.mv]              # treated as the same site
+  seeds: [/en, /dv, /services, /]
+  languages: [en, dv]
+  ministry_path: /sites/{code}    # where one ministry's pages live, after the language (crawl --site)
+  # Never crawled, only checked as links. Also matched after the language, e.g. /en/apps/...
+  no_crawl_prefixes: [/_next/, /api/, /apps/, /account/, /signin/]
+  # Never requested at all. Opening a logout link would end your own session.
+  never_request: ['/log-?out\b', '/sign-?out\b', '^/cdn-cgi/']
+  max_pages: 20000               # safety stop for endless calendars or filters
+
+http:
+  contact: ""                    # team email, added to the user agent so infra can recognise the traffic
+  concurrency: 3                 # requests to gov.mv at the same time
+  delay: 0.2                     # seconds between requests to gov.mv
+  external_delay: 1.0            # seconds between requests to one external domain
+  external_concurrency: 20       # external domains checked at the same time
+  timeout: 30
+  backoff: 2                     # seconds before the one retry
+  max_retry_after: 120           # longest Retry-After to wait for
+  max_redirects: 5
+  # External sites often answer bots with these although the page works in a browser.
+  # They are reported as http_error with Low severity instead of High.
+  bot_block_statuses: [403, 429, 999]
+
+# Severity: High, Medium, Low, or "off" to disable a rule.
+rules:
+  http_error: High
+  unreachable: High
+  soft_404: High
+  broken_asset: High
+  missing_anchor: Medium
+  redirect_loop: High
+  staging_link: High
+  hijacked_domain: High
+  legacy_site: Medium
+  wrong_language: Medium
+  private_doc: Medium
+  invalid_href: Medium
+  insecure_link: Low
+  redirect_chain: Low
+  generic_text: Low
+  unsafe_blank: Low
+
+# Known false positives. These targets are neither requested nor reported.
+ignore:
+  domains: []                    # example.com also covers its subdomains
+  urls: []                       # wildcards, e.g. https://example.com/reports/*
+
+# Links here are always wrong and are not requested. Subdomains are included.
+staging_hosts: [cms.onegov.mv, cms.one.gov.mv, govmv.one.gov.mv, localhost]
+
+# Anchors handled by a script on the page, so no element with this id exists.
+script_anchors: [take-a-tour]
+
+# Old ministry sites. Exact hosts only, because services on subdomains
+# (bandeyripay.finance.gov.mv and similar) are still in use.
+# REVIEW: taken from the sites already scraped in this repository.
+legacy_hosts:
+  - cms.environment.gov.mv
+  - defence.gov.mv
+  - education.gov.mv
+  - environment.gov.mv
+  - finance.gov.mv
+  - fisheries.gov.mv
+  - foreign.gov.mv
+  - health.gov.mv
+  - infrastructure.gov.mv
+  - islamicaffairs.gov.mv
+  - mach.gov.mv
+  - mds.gov.mv
+  - moe.gov.mv
+  - old.environment.gov.mv
+  - sports.gov.mv
+  - trade.gov.mv
+  - www.defence.gov.mv
+  - www.education.gov.mv
+  - www.environment.gov.mv
+  - www.finance.gov.mv
+  - www.fisheries.gov.mv
+  - www.foreign.gov.mv
+  - www.health.gov.mv
+  - www.infrastructure.gov.mv
+  - www.islamicaffairs.gov.mv
+  - www.mach.gov.mv
+  - www.mds.gov.mv
+  - www.moe.gov.mv
+  - www.sports.gov.mv
+  - www.trade.gov.mv
+
+# Redirects between domains that are normal and not a hijack.
+hijack:
+  shorteners: [bit.ly, tinyurl.com, t.co, goo.gl, forms.gle, maps.app.goo.gl, fb.me, rb.gy, cutt.ly, aka.ms, lnkd.in, t.ly]
+  related:                       # domains in one group belong together
+    - [youtu.be, youtube.com]
+    - [twitter.com, x.com]
+    - [fb.com, fb.watch, facebook.com]
+    - [t.me, telegram.me, telegram.org]
+    - [wa.me, whatsapp.com]
+    - [instagr.am, instagram.com]
+    - [doi.org, dx.doi.org]
+  trusted_destinations: [accounts.google.com, login.microsoftonline.com, login.live.com]
+
+# Matched against the page title and first h1, ignoring case.
+# The crawler also learns gov.mv's own "not found" page at the start of each run.
+soft_404_patterns:
+  - '^\s*(error\s*)?404\b'
+  - '\bpage (could not|cannot|can.?t) be found\b'
+  - '\b(page|file) not found\b'
+  - '^\s*not found\s*$'
+
+# Whole link text, ignoring case and punctuation.
+# REVIEW: a Dhivehi speaker should confirm and extend the Dhivehi phrases.
+generic_text:
+  - click here
+  - click
+  - here
+  - read more
+  - more
+  - learn more
+  - see more
+  - view more
+  - link
+  - this link
+  - އިތުރަށް ވިދާޅުވޭ
+  - އިތުރަށް
+  - މިތަނަށް ފިއްތަވާ
+  - މިތަން
+
+# Language switcher labels. These links are meant to go to the other language.
+language_switch_text: [english, en, eng, dhivehi, dv, ދިވެހި, ދިވެހިބަހުން, އިނގިރޭސި]
+
+# Who owns a page. Overrides win (longest prefix first), then patterns, then the default.
+# Paths are matched without the language, so /en/x and /dv/x both match /x.
+# Names were read from the site on 2026-12-13. A site missing here shows its code, e.g. "Abc".
+orgs:
+  default: gov.mv portal
+  patterns:                      # the first group is the organisation's slug
+    - '^/sites/([^/]+)'
+  names:                         # also the codes that --site accepts
+    agt: "Attorney General's Office"
+    cam: "Communications Authority of Maldives"
+    hlu: "Ministry of Finance and Public Enterprises"
+    hst: "Ministry of Homeland Security, Labour and Technology"
+    mae: "Ministry of Islamic Affairs and Endowments"
+    mah: "Ministry of Arts, Culture and Heritage"
+    mdn: "Ministry of Defence and National Service"
+    mds: "Maldives Digital Service"
+    mec: "Ministry of Climate Change, Environment and Energy"
+    men: "Ministry of Economic Development, Transport and Trade"
+    mes: "Ministry of Education, Higher Education and Skills Development"
+    mfn: "Ministry of Foreign Affairs"
+    mfo: "Ministry of Fisheries, Agriculture and Ocean Resources"
+    mh: "Ministry of Health, Family and Welfare"
+    mnh: "Ministry of Infrastructure, Housing and Urban Development"
+    mtn: "Ministry of Tourism and Civil Aviation"
+    yia: "Ministry of Youth Empowerment, Sports and Fitness"
+  overrides: {}                  # /prefix: Organisation name
+
+storage:
+  database: linkcheck.db         # relative to this file
+  reports: reports
+  resume_hours: 72               # older interrupted runs are not resumed
