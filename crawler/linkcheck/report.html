@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gov.mv link report</title>
+<style>
+:root { color-scheme: light dark; --bg:#f7f8f8; --panel:#fff; --text:#18242c; --muted:#5a6972; --line:#d9dfe2;
+  --accent:#12637d; --high:#b3261e; --medium:#8a5a00; --low:#4b5b65; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12191d; --panel:#1a2429; --text:#e6ecef; --muted:#9dacb5;
+  --line:#314047; --accent:#7cc4dc; --high:#ff9d94; --medium:#f0c067; --low:#afbec7; } }
+* { box-sizing:border-box }
+body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,sans-serif }
+h1 { font-size:22px; margin:0 } p { margin:4px 0 16px; color:var(--muted) }
+form { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px }
+label { display:grid; gap:4px; font-size:12px; color:var(--muted) }
+select,input,button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line);
+  border-radius:6px; padding:7px 10px; max-width:260px }
+button { cursor:pointer } button:disabled { opacity:.45; cursor:default }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+.table { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px }
+table { border-collapse:collapse; width:100%; min-width:1000px }
+th,td { text-align:start; vertical-align:top; padding:9px 12px; border-bottom:1px solid var(--line) }
+th { font-size:12px; color:var(--muted); white-space:nowrap }
+td { overflow-wrap:anywhere } td.url { min-width:240px; max-width:380px }
+a { color:var(--accent) } small { display:block; color:var(--muted) }
+.High { color:var(--high); font-weight:600 } .Medium { color:var(--medium); font-weight:600 } .Low { color:var(--low) }
+nav { display:flex; align-items:center; gap:12px; margin-top:12px }
+</style>
+</head>
+<body>
+<h1 id="title">gov.mv link report</h1>
+<p id="info"></p>
+<form id="filters"></form>
+<p id="count" role="status"></p>
+<div class="table"><table><thead><tr><th>Severity</th><th>Issue</th><th>Source page</th><th>Link</th>
+<th>HTTP</th><th>Organisation</th><th>Status</th><th>Seen</th></tr></thead><tbody id="rows"></tbody></table></div>
+<nav><button id="prev" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button></nav>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const at = Object.fromEntries(data.columns.map((c, i) => [c[1], i]));
+const $ = id => document.getElementById(id), SIZE = 100, get = (r, f) => r[at[f]];
+let page = 0, shown = [];
+$('info').textContent = data.info;
+$('title').textContent = document.title = data.title;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+const values = f => [...new Set(data.rows.map(r => get(r, f)))].sort();
+const filters = {};
+function addFilter(field, name, options) {
+  const label = el('label', name), select = el('select');
+  for (const [value, text] of options) { const o = el('option', text); o.value = value; select.append(o); }
+  select.addEventListener('change', apply);
+  label.append(select); $('filters').append(label); filters[field] = select;
+}
+const all = list => [['', 'All'], ...list.map(v => [v, v])];
+addFilter('org', 'Organisation', all(values('org')));
+addFilter('rule', 'Issue type', all(values('rule')));
+addFilter('severity', 'Severity', all(data.severities));
+addFilter('status', 'Status', [['active', 'New and open'], ...all(data.statuses)]);
+const searchLabel = el('label', 'Search URL or text'), search = el('input');
+search.type = 'search'; searchLabel.append(search); $('filters').append(searchLabel);
+search.addEventListener('input', apply);
+$('filters').addEventListener('submit', e => e.preventDefault());
+
+function apply() {
+  const q = search.value.trim().toLowerCase();
+  shown = data.rows.filter(r => Object.entries(filters).every(([f, s]) =>
+    !s.value || (s.value === 'active' ? get(r, f) !== 'fixed' : get(r, f) === s.value)) &&
+    (!q || ['source_url', 'target_url', 'link_text'].some(f => (get(r, f) || '').toLowerCase().includes(q))));
+  page = 0; draw();
+}
+function url(value) {
+  const td = el('td', null, 'url');
+  if (/^https?:\/\//.test(value)) {
+    const a = el('a', value); a.href = value; a.target = '_blank'; a.rel = 'noopener noreferrer'; td.append(a);
+  } else td.textContent = value;
+  return td;
+}
+function draw() {
+  const body = $('rows'); body.replaceChildren();
+  for (const r of shown.slice(page * SIZE, (page + 1) * SIZE)) {
+    const tr = el('tr'), issue = el('td', get(r, 'rule')), link = url(get(r, 'target_url')), seen = el('td');
+    issue.append(el('small', get(r, 'detail')));
+    if (get(r, 'link_text')) { const t = el('small', '“' + get(r, 'link_text') + '”'); t.dir = 'auto'; link.append(t); }
+    if (get(r, 'redirects')) link.append(el('small', '→ ' + get(r, 'final_url') + ' (redirects: ' + get(r, 'redirects') + ')'));
+    seen.append(el('small', 'First ' + get(r, 'first_seen').slice(0, 10)), el('small', 'Last ' + get(r, 'last_seen').slice(0, 10)));
+    tr.append(el('td', get(r, 'severity'), get(r, 'severity')), issue, url(get(r, 'source_url')), link,
+      el('td', get(r, 'http_status')), el('td', get(r, 'org')), el('td', get(r, 'status')), seen);
+    body.append(tr);
+  }
+  const pages = Math.max(1, Math.ceil(shown.length / SIZE));
+  $('count').textContent = shown.length + ' of ' + data.rows.length + ' issues';
+  $('page').textContent = 'Page ' + (page + 1) + ' of ' + pages;
+  $('prev').disabled = page === 0; $('next').disabled = page >= pages - 1;
+}
+$('prev').onclick = () => { page--; draw(); }; $('next').onclick = () => { page++; draw(); };
+apply();
+</script>
+</body>
+</html>
